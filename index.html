@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>食物熱量排序牌卡生成器</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root{
+    --ink:#2b2118; --line:#d8c9ad; --shadow:rgba(60,40,15,.18);
+    --c-starch:#e8a13c; --c-protein:#cf5b4c; --c-veg:#5b9a52; --c-snack:#a86bbf;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+    color:var(--ink);background:
+      radial-gradient(circle at 18% 12%,#fffdf7 0,transparent 45%),
+      linear-gradient(135deg,#f4ecdb 0%,#ece0c6 100%);min-height:100vh}
+  .wrap{max-width:1040px;margin:0 auto;padding:26px 18px 80px}
+  header{text-align:center;margin-bottom:26px}
+  .kicker{display:inline-block;font-size:13px;letter-spacing:.32em;color:#9a7d4a;
+    border:1px solid var(--line);border-radius:30px;padding:5px 16px;margin-bottom:14px;background:#fff8eb}
+  h1{font-size:clamp(28px,5vw,42px);font-weight:800;letter-spacing:.04em;line-height:1.15}
+  h1 .em{color:var(--c-starch)}
+  .sub{margin-top:10px;color:#7a6644;font-size:15px}
+  .panel{background:#fffdf8;border:1px solid var(--line);border-radius:18px;
+    padding:22px;box-shadow:0 10px 30px -18px var(--shadow);margin-bottom:22px}
+  .panel h2{font-size:17px;letter-spacing:.05em;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+  .panel h2::before{content:"";width:10px;height:18px;background:var(--c-starch);border-radius:3px;display:inline-block}
+  .grid{display:grid;gap:16px}
+  @media(min-width:640px){.grid.cols2{grid-template-columns:1fr 1fr}}
+  .field label{display:block;font-size:13px;font-weight:700;color:#6b5836;margin-bottom:7px}
+  select,input[type=number]{width:100%;padding:11px 13px;border:1px solid var(--line);
+    border-radius:11px;background:#fff;font-size:15px;font-family:inherit;color:var(--ink)}
+  .chips{display:flex;flex-wrap:wrap;gap:9px}
+  .chip{cursor:pointer;user-select:none;border:2px solid var(--line);border-radius:30px;
+    padding:9px 16px;font-size:14px;font-weight:700;background:#fff;transition:.15s;min-height:44px;display:flex;align-items:center}
+  .chip[data-on="1"]{color:#fff;border-color:transparent}
+  .chip.starch[data-on="1"]{background:var(--c-starch)}
+  .chip.protein[data-on="1"]{background:var(--c-protein)}
+  .chip.veg[data-on="1"]{background:var(--c-veg)}
+  .chip.snack[data-on="1"]{background:var(--c-snack)}
+  .seg{display:flex;border:1px solid var(--line);border-radius:11px;overflow:hidden}
+  .seg button{flex:1;border:none;background:#fff;padding:11px 4px;font-size:14px;font-weight:700;
+    cursor:pointer;font-family:inherit;color:#8a7350;min-height:44px}
+  .seg button[data-on="1"]{background:var(--ink);color:#fff}
+  .check{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;font-weight:700;
+    color:#6b5836;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:#fff;min-height:48px}
+  .check input{width:20px;height:20px;accent-color:var(--c-starch)}
+  .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+  .btn{cursor:pointer;border:none;border-radius:13px;padding:14px 24px;font-size:15px;font-weight:800;
+    font-family:inherit;letter-spacing:.05em;transition:.15s;min-height:50px}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:var(--c-starch);color:#fff;box-shadow:0 8px 18px -8px var(--c-starch)}
+  .btn.dark{background:var(--ink);color:#fff}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .btn.play{background:var(--c-protein);color:#fff;box-shadow:0 8px 18px -8px var(--c-protein)}
+  .hint{font-size:12.5px;color:#9a8662;margin-top:8px;line-height:1.6}
+  .credit{text-align:center;color:#9a8662;font-size:13px;margin-top:30px;letter-spacing:.04em}
+  #preview{display:none}
+  .pvbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .pvbar .nav{display:flex;gap:8px;align-items:center}
+  .pvbar .nav button{border:1px solid var(--line);background:#fff;border-radius:9px;width:40px;height:40px;
+    font-size:18px;cursor:pointer;font-weight:800;color:var(--ink)}
+  .pageinfo{font-size:14px;font-weight:700;color:#6b5836}
+  .sheet-host{overflow:auto;border:1px dashed var(--line);border-radius:14px;padding:14px;background:#e9ddc4}
+  .sheet{width:794px;min-height:1123px;background:#fff;margin:0 auto;padding:34px 30px;
+    box-shadow:0 6px 24px -10px var(--shadow)}
+  .sheet-head{display:flex;justify-content:space-between;align-items:baseline;
+    border-bottom:2px solid var(--ink);padding-bottom:8px;margin-bottom:20px}
+  .sheet-head .t{font-size:22px;font-weight:800;letter-spacing:.04em}
+  .sheet-head .p{font-size:12px;color:#8a7350}
+  .cardgrid{display:grid;gap:14px}
+  .cardgrid.sz-S{grid-template-columns:repeat(3,1fr)}
+  .cardgrid.sz-M{grid-template-columns:repeat(2,1fr)}
+  .cardgrid.sz-L{grid-template-columns:repeat(2,1fr)}
+  .card{border:3px solid var(--ink);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;
+    background:#fff;position:relative}
+  .sz-S .card{height:236px}
+  .sz-M .card{height:330px}
+  .sz-L .card{height:430px}
+  .card .top{padding:10px 14px;display:flex;justify-content:space-between;align-items:center;color:#fff}
+  .card .cat{font-weight:800;letter-spacing:.06em}
+  .sz-S .card .cat{font-size:14px}.sz-M .card .cat{font-size:18px}.sz-L .card .cat{font-size:22px}
+  .card .ico{}
+  .sz-S .card .ico{font-size:22px}.sz-M .card .ico{font-size:30px}.sz-L .card .ico{font-size:38px}
+  .card .body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px}
+  .card .emoji{line-height:1}
+  .sz-S .card .emoji{font-size:50px}.sz-M .card .emoji{font-size:80px}.sz-L .card .emoji{font-size:120px}
+  .card .name{font-weight:800;text-align:center;letter-spacing:.02em;color:var(--ink)}
+  .sz-S .card .name{font-size:23px}.sz-M .card .name{font-size:34px}.sz-L .card .name{font-size:46px}
+  .card .portion{color:#8a7350}
+  .sz-S .card .portion{font-size:13px}.sz-M .card .portion{font-size:18px}.sz-L .card .portion{font-size:24px}
+  .card .kcal{padding:10px 0;text-align:center;border-top:2px dashed currentColor;position:relative}
+  .card .kcal b{font-weight:800}
+  .sz-S .card .kcal b{font-size:28px}.sz-M .card .kcal b{font-size:42px}.sz-L .card .kcal b{font-size:58px}
+  .card .kcal span{font-weight:700;margin-left:3px}
+  .sz-S .card .kcal span{font-size:14px}.sz-M .card .kcal span{font-size:20px}.sz-L .card .kcal span{font-size:26px}
+  .card.hidden .kcal b,.card.hidden .kcal span{visibility:hidden}
+  .card.hidden .kcal::after{content:"？ 大卡";position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);
+    font-weight:800;color:#cbb98e}
+  .sz-S .card.hidden .kcal::after{font-size:20px}.sz-M .card.hidden .kcal::after{font-size:30px}.sz-L .card.hidden .kcal::after{font-size:40px}
+  /* rules sheet */
+  .rules h3{font-size:18px;margin:20px 0 8px;letter-spacing:.04em;display:flex;align-items:center;gap:8px}
+  .rules h3 .badge{font-size:12px;color:#fff;background:var(--c-protein);border-radius:20px;padding:3px 11px;font-weight:800}
+  .rules h3.core{color:var(--c-protein)}
+  .rules p,.rules li{font-size:14px;line-height:1.9;color:#3c3020}
+  .rules ol,.rules ul{padding-left:22px}
+  .rules .mode-box{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0;background:#fdf8ee}
+  .rules .mode-box .mh{font-size:15px;font-weight:800;color:var(--ink);margin-bottom:5px;display:flex;align-items:center;gap:7px}
+  .rules .mode-box .mh .em{font-size:20px}
+  .rules .mode-box .tag{font-size:11px;font-weight:800;color:var(--c-veg);border:1px solid var(--c-veg);border-radius:20px;padding:2px 9px;margin-left:auto}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}
+  .legend span{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700}
+  .legend i{width:16px;height:16px;border-radius:4px;display:inline-block}
+  .answers .grp{margin-bottom:14px}
+  .answers .grp .gh{font-size:15px;font-weight:800;margin-bottom:6px}
+  .answers .row{display:flex;flex-wrap:wrap;gap:7px}
+  .answers .row .it{font-size:13px;border:1px solid var(--line);border-radius:8px;padding:5px 10px;background:#fff}
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(40,30,15,.55);display:none;align-items:center;
+    justify-content:center;padding:18px;z-index:50;backdrop-filter:blur(3px)}
+  .overlay.on{display:flex}
+  .modal{background:#fffdf8;border-radius:20px;max-width:640px;width:100%;max-height:86vh;overflow:auto;
+    box-shadow:0 30px 70px -20px rgba(40,25,5,.5);padding:28px 26px}
+  .modal .mtop{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .modal h2{font-size:24px;letter-spacing:.03em}
+  .modal .x{border:none;background:#efe5d2;width:40px;height:40px;border-radius:50%;font-size:20px;cursor:pointer;font-weight:800;color:var(--ink)}
+  .modal .rules{padding:0}
+  @media print{body{background:#fff}.wrap>*:not(#preview){display:none}
+    #preview{display:block!important}.pvbar{display:none!important}
+    .sheet{box-shadow:none;page-break-after:always;margin:0}
+    .sheet-host{border:none;padding:0;background:#fff;overflow:visible}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="kicker">認知 ‧ 排序 ‧ 健康識能</span>
+    <h1>食物熱量<span class="em">排序牌卡</span></h1>
+    <p class="sub">同類食物比熱量大小 ‧ 排序與估算的桌遊牌卡生成器</p>
+  </header>
+
+  <div class="panel" id="settings">
+    <h2>牌卡設定</h2>
+    <div class="grid cols2">
+      <div class="field">
+        <label>選擇食物類別（可複選）</label>
+        <div class="chips" id="catChips">
+          <div class="chip starch" data-cat="starch" data-on="1">🍚 主食/澱粉</div>
+          <div class="chip protein" data-cat="protein" data-on="1">🍗 蛋白質/肉類</div>
+          <div class="chip veg" data-cat="veg" data-on="1">🥦 蔬果類</div>
+          <div class="chip snack" data-cat="snack" data-on="1">🍰 點心/飲料</div>
+        </div>
+      </div>
+      <div class="field">
+        <label>每類張數</label>
+        <select id="perCat">
+          <option value="4">每類 4 張</option>
+          <option value="6" selected>每類 6 張</option>
+          <option value="8">每類 8 張</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid cols2" style="margin-top:16px">
+      <div class="field">
+        <label>牌卡尺寸（字級大小）</label>
+        <div class="seg" id="segSize">
+          <button data-v="S">小 (一頁9張)</button>
+          <button data-v="M" data-on="1">中 (一頁4張)</button>
+          <button data-v="L">大 (一頁4張·大字)</button>
+        </div>
+        <div class="hint">長者建議用「大」尺寸，字體與圖示更清晰。</div>
+      </div>
+      <div class="field">
+        <label>卡面熱量數字</label>
+        <div class="seg" id="segKcal">
+          <button data-v="show" data-on="1">直接顯示</button>
+          <button data-v="hide">隱藏（先估後翻）</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid cols2" style="margin-top:16px">
+      <div class="field">
+        <label>亂數種子（相同種子＝相同牌組）</label>
+        <input type="number" id="seed" value="20250603">
+      </div>
+      <div class="field">
+        <label>PDF 內容</label>
+        <label class="check"><input type="checkbox" id="incRules" checked>PDF 一併附上玩法規則頁</label>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn play" id="howBtn">📖 怎麼玩？</button>
+      <button class="btn primary" id="genBtn">產生牌卡</button>
+      <button class="btn ghost" id="reseed">隨機換一組</button>
+    </div>
+  </div>
+
+  <div id="preview">
+    <div class="pvbar">
+      <div class="nav">
+        <button id="prev">‹</button>
+        <span class="pageinfo" id="pageinfo">第 1 / 1 頁</span>
+        <button id="next">›</button>
+      </div>
+      <div class="actions" style="margin:0">
+        <button class="btn play" id="howBtn2">📖 怎麼玩？</button>
+        <button class="btn dark" id="pdfBtn">下載 PDF</button>
+        <button class="btn ghost" id="printBtn">列印</button>
+        <button class="btn ghost" id="backBtn">返回設定</button>
+      </div>
+    </div>
+    <div class="sheet-host" id="host"></div>
+  </div>
+
+  <p class="credit">設計者：愛迪樂 鍾孟修 職能治療師</p>
+</div>
+
+<div class="overlay" id="howModal">
+  <div class="modal">
+    <div class="mtop"><h2>📖 怎麼玩？</h2><button class="x" id="howX">×</button></div>
+    <div class="rules" id="howBody"></div>
+  </div>
+</div>
+
+<script>
+const CREDIT="設計者：愛迪樂 鍾孟修 職能治療師";
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+const CATS={
+  starch:{name:"主食/澱粉",ico:"🍚",items:[
+    {n:"白飯",p:"一碗 (150g)",e:"🍚",k:280},{n:"地瓜",p:"一條 (130g)",e:"🍠",k:155},
+    {n:"吐司",p:"一片 (35g)",e:"🍞",k:95},{n:"水餃",p:"五顆",e:"🥟",k:240},
+    {n:"白饅頭",p:"一顆 (100g)",e:"🥯",k:230},{n:"玉米",p:"一根 (200g)",e:"🌽",k:170},
+    {n:"陽春麵",p:"一碗",e:"🍜",k:330},{n:"燒餅",p:"一個",e:"🫓",k:230}]},
+  protein:{name:"蛋白質/肉類",ico:"🍗",items:[
+    {n:"雞胸肉",p:"100g",e:"🍗",k:150},{n:"水煮蛋",p:"一顆",e:"🥚",k:75},
+    {n:"豆腐",p:"半盒 (140g)",e:"🧊",k:120},{n:"鮭魚",p:"100g",e:"🐟",k:208},
+    {n:"五花肉",p:"100g",e:"🥓",k:395},{n:"無糖豆漿",p:"一杯 (250ml)",e:"🥛",k:90},
+    {n:"牛排",p:"100g",e:"🥩",k:250},{n:"蝦仁",p:"100g",e:"🦐",k:99}]},
+  veg:{name:"蔬果類",ico:"🥦",items:[
+    {n:"蘋果",p:"一顆 (150g)",e:"🍎",k:80},{n:"香蕉",p:"一根",e:"🍌",k:105},
+    {n:"花椰菜",p:"一碗",e:"🥦",k:35},{n:"小番茄",p:"十顆",e:"🍅",k:30},
+    {n:"芭樂",p:"半顆",e:"🫒",k:50},{n:"葡萄",p:"十顆",e:"🍇",k:70},
+    {n:"高麗菜",p:"一碗",e:"🥬",k:25},{n:"芒果",p:"半顆",e:"🥭",k:90}]},
+  snack:{name:"點心/飲料",ico:"🍰",items:[
+    {n:"珍珠奶茶",p:"中杯",e:"🧋",k:450},{n:"洋芋片",p:"一小包",e:"🍟",k:300},
+    {n:"巧克力",p:"一排 (40g)",e:"🍫",k:220},{n:"蛋糕",p:"一塊",e:"🍰",k:350},
+    {n:"可樂",p:"一罐 (330ml)",e:"🥤",k:140},{n:"霜淇淋",p:"一支",e:"🍦",k:200},
+    {n:"甜甜圈",p:"一個",e:"🍩",k:260},{n:"餅乾",p:"三片",e:"🍪",k:160}]}
+};
+
+let pages=[],curPage=0;
+
+function shuffle(arr,rnd){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function getCfg(){
+  const cats=[...document.querySelectorAll('#catChips .chip')].filter(c=>c.dataset.on==='1').map(c=>c.dataset.cat);
+  const perCat=+document.getElementById('perCat').value;
+  const showK=document.querySelector('#segKcal button[data-on="1"]').dataset.v==='show';
+  const size=document.querySelector('#segSize button[data-on="1"]').dataset.v;
+  const seed=+document.getElementById('seed').value||1;
+  const incRules=document.getElementById('incRules').checked;
+  return{cats,perCat,showK,size,seed,incRules};
+}
+
+function buildCards(cfg){
+  const rnd=mulberry32(cfg.seed);const groups={};
+  cfg.cats.forEach(cat=>{
+    const pool=shuffle(CATS[cat].items,rnd).slice(0,cfg.perCat);
+    groups[cat]=pool.map(it=>({...it,cat}));
+  });
+  return groups;
+}
+
+function cardHTML(it,showK){
+  const cat=CATS[it.cat];
+  return `<div class="card ${it.cat} ${showK?'':'hidden'}">
+    <div class="top"><span class="cat">${cat.name}</span><span class="ico">${cat.ico}</span></div>
+    <div class="body"><div class="emoji">${it.e}</div>
+      <div class="name">${it.n}</div><div class="portion">${it.p}</div></div>
+    <div class="kcal"><b>${it.k}</b><span>大卡</span></div>
+  </div>`;
+}
+
+function chunk(arr,n){const o=[];for(let i=0;i<arr.length;i+=n)o.push(arr.slice(i,i+n));return o}
+
+// shared rules body (used by modal + PDF page)
+function rulesBody(cfg){
+  const legend=(cfg?cfg.cats:Object.keys(CATS)).map(c=>{
+    const col={starch:'--c-starch',protein:'--c-protein',veg:'--c-veg',snack:'--c-snack'}[c];
+    return `<span><i style="background:var(${col})"></i>${CATS[c].name}</span>`;}).join('');
+  return `
+    <p>每張牌代表一種食物，標示<b>份量</b>與<b>熱量（大卡）</b>。把它想像成一副「食物撲克牌」，數字越大代表熱量越高。</p>
+    <div class="legend">${legend}</div>
+
+    <h3 class="core"><span class="badge">主玩法</span>熱量擂台賽</h3>
+    <p style="margin:4px 0 6px">2～4 人。準備一張紙記分。</p>
+    <ol>
+      <li>取出<b>同一類</b>的所有牌（例如全部「點心/飲料」），洗牌後平均發給每位玩家，蓋著疊成自己的牌堆。發不完的牌先放一旁不使用。</li>
+      <li>每回合大家同時翻開牌堆最上面一張，比熱量大小，<b>熱量最高的人贏得這一回合</b>，把桌面上所有翻開的牌收進自己的「戰利品堆」（戰利品堆不再翻動）。</li>
+      <li><b>嗆聲環節（加分樂趣）：</b>翻牌前，每人先各自喊出「我猜我這張會贏」或「我猜不會贏」。回合結束後，<b>猜對自己輸贏的人，各從記分紙上得 1 分</b>（這是額外計分，不影響牌的歸屬）。</li>
+      <li><b>平手怎麼辦：</b>若最高熱量有兩人以上同分，這幾位<b>進入「加賽」</b>——各再翻一張比大小，勝者收走桌上全部的牌；若再同分就重複加賽，直到分出勝負。</li>
+      <li><b>結束與勝負：</b>當所有人的牌堆都翻完，遊戲結束。比較<b>戰利品堆張數，最多者為本局冠軍</b>；再加上嗆聲得分作為「神算王」榮譽。換一類食物即可再開一局。</li>
+    </ol>
+
+    <h3>更多好玩變化</h3>
+
+    <div class="mode-box">
+      <div class="mh"><span class="em">🪜</span>熱量階梯<span class="tag">排序</span></div>
+      抽 5～7 張，限時把它們由<b>低熱量排到高熱量</b>。全對得 1 顆星，破自己的紀錄再加星。多人可比誰排得又快又準。
+    </div>
+
+    <div class="mode-box">
+      <div class="mh"><span class="em">🔮</span>熱量神算<span class="tag">估算</span></div>
+      <b>需使用「隱藏熱量」牌組</b>（產生牌卡時選「隱藏」模式）。翻開一張，大家先猜熱量並各自寫下數字，<b>最接近真實值的人得分</b>（差距 30 大卡內都算神準）。正確答案見牌組底頁的解答頁。
+    </div>
+
+    <div class="mode-box">
+      <div class="mh"><span class="em">💣</span>熱量炸彈<span class="tag">反應</span></div>
+      開局前先約定一個「炸彈門檻」（<b>依所選食物調整：點心類可設 300、蔬果類可設 80</b>，讓門檻落在牌組中段才好玩）。輪流翻牌，<b>翻到超過門檻的人要表演一個動作或回答一題</b>才能脫身，氣氛瞬間炒熱。
+    </div>
+
+    <div class="mode-box">
+      <div class="mh"><span class="em">🍽️</span>均衡餐盤<span class="tag">策略</span></div>
+      <b>需選 2 類以上的牌組。</b>把所有牌洗勻蓋著放，每人輪流抽牌，目標是湊出「一餐」——<b>每種類別都要有一張</b>。湊滿後計算總熱量，<b>不超過 600 大卡的前提下、總熱量最接近 600 的人獲勝</b>（全部超過則以最接近者勝）。邊玩邊認識份量與搭配。
+    </div>
+
+    <div class="mode-box">
+      <div class="mh"><span class="em">🧺</span>食物分家<span class="tag">分類</span></div>
+      把所有牌打散，限時依顏色／類別正確分回四籃。適合暖身與專注力訓練，也適合人多時的合作關卡。
+    </div>
+
+    <h3>給治療師的小提醒</h3>
+    <ul>
+      <li><b>認知訓練：</b>數字比較、序列排序、分類、工作記憶；可順勢請長者回憶食物的料理方式與口味。</li>
+      <li><b>健康識能：</b>引導「高熱量換低熱量」的替換討論，連結到日常飲食選擇。</li>
+      <li><b>難度調整：</b>兒童先玩同色比大小；長者可加入估算與排序，逐步提高挑戰。</li>
+    </ul>`;
+}
+
+function rulesSheetHTML(cfg){
+  return `<div class="sheet rules">
+    <div class="sheet-head"><span class="t">🎲 怎麼玩 ‧ 遊戲規則</span><span class="p">${CREDIT}</span></div>
+    ${rulesBody(cfg)}
+  </div>`;
+}
+
+function answerHTML(groups){
+  const grps=Object.entries(groups).map(([cat,items])=>{
+    const sorted=items.slice().sort((a,b)=>a.k-b.k);
+    const row=sorted.map(it=>`<span class="it">${it.n} ${it.k}大卡</span>`).join('');
+    return `<div class="grp"><div class="gh">${CATS[cat].ico} ${CATS[cat].name}（由低到高）</div><div class="row">${row}</div></div>`;
+  }).join('');
+  return `<div class="sheet rules">
+    <div class="sheet-head"><span class="t">熱量解答頁</span><span class="p">${CREDIT}</span></div>
+    <p>各類食物熱量由低到高排序，供估算／排序玩法核對。</p>
+    <div class="answers">${grps}</div>
+  </div>`;
+}
+
+function render(cfg){
+  const groups=buildCards(cfg);
+  const all=[];Object.values(groups).forEach(g=>all.push(...g));
+  const per=cfg.size==='S'?9:4;
+  pages=[];
+  chunk(all,per).forEach(cards=>{
+    pages.push(`<div class="sheet">
+      <div class="sheet-head"><span class="t">食物熱量牌卡</span><span class="p">${CREDIT}</span></div>
+      <div class="cardgrid sz-${cfg.size}">${cards.map(c=>cardHTML(c,cfg.showK)).join('')}</div>
+    </div>`);
+  });
+  if(cfg.incRules) pages.push(rulesSheetHTML(cfg));
+  if(!cfg.showK) pages.push(answerHTML(groups));
+  curPage=0;showPage();
+}
+
+function showPage(){
+  document.getElementById('host').innerHTML=pages[curPage];
+  document.getElementById('pageinfo').textContent=`第 ${curPage+1} / ${pages.length} 頁`;
+}
+
+// segmented helpers
+function bindSeg(id){document.getElementById(id).addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#'+id+' button').forEach(x=>x.dataset.on='0');b.dataset.on='1';});}
+bindSeg('segKcal');bindSeg('segSize');
+
+document.getElementById('catChips').addEventListener('click',e=>{
+  const c=e.target.closest('.chip');if(!c)return;
+  const on=[...document.querySelectorAll('#catChips .chip')].filter(x=>x.dataset.on==='1');
+  if(c.dataset.on==='1'&&on.length<=1)return;
+  c.dataset.on=c.dataset.on==='1'?'0':'1';
+});
+
+// modal
+function openHow(){document.getElementById('howBody').innerHTML=rulesBody(null);document.getElementById('howModal').classList.add('on')}
+function closeHow(){document.getElementById('howModal').classList.remove('on')}
+document.getElementById('howBtn').onclick=openHow;
+document.getElementById('howBtn2').onclick=openHow;
+document.getElementById('howX').onclick=closeHow;
+document.getElementById('howModal').addEventListener('click',e=>{if(e.target.id==='howModal')closeHow()});
+
+document.getElementById('genBtn').onclick=()=>{
+  document.getElementById('settings').style.display='none';
+  document.getElementById('preview').style.display='block';
+  render(getCfg());window.scrollTo({top:0,behavior:'smooth'});
+};
+document.getElementById('reseed').onclick=()=>{document.getElementById('seed').value=Math.floor(Math.random()*9e7+1e7)};
+document.getElementById('backBtn').onclick=()=>{
+  document.getElementById('preview').style.display='none';
+  document.getElementById('settings').style.display='block';
+};
+document.getElementById('prev').onclick=()=>{if(curPage>0){curPage--;showPage()}};
+document.getElementById('next').onclick=()=>{if(curPage<pages.length-1){curPage++;showPage()}};
+document.getElementById('printBtn').onclick=()=>window.print();
+document.getElementById('pdfBtn').onclick=async()=>{
+  const btn=document.getElementById('pdfBtn');btn.textContent='產生中…';
+  const {jsPDF}=window.jspdf;const pdf=new jsPDF('p','mm','a4');
+  const host=document.getElementById('host');const orig=curPage;
+  for(let i=0;i<pages.length;i++){
+    curPage=i;showPage();await new Promise(r=>setTimeout(r,60));
+    const el=host.querySelector('.sheet');
+    const cv=await html2canvas(el,{scale:2,backgroundColor:'#fff',useCORS:true});
+    const img=cv.toDataURL('image/jpeg',0.92);
+    if(i>0)pdf.addPage();
+    pdf.addImage(img,'JPEG',0,0,210,297);
+  }
+  curPage=orig;showPage();
+  pdf.save('食物熱量排序牌卡.pdf');btn.textContent='下載 PDF';
+};
+</script>
+</body>
+</html>
